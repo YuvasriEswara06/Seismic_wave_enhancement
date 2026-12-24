@@ -1,0 +1,24 @@
+# Byte-compiled / Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Generated arrays & high-DPI local outputs (reproduced by running scripts in src/)
+data/synthetic/*.npy
+results/**/*.npy
+results/**/*.png
+
+# IDE / OS artifacts
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
