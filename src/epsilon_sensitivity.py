@@ -117,6 +117,11 @@ def run_sensitivity_experiment():
     plt.text(optimal_epsilon * 2.5, np.max(snr_results) * 0.8, "Over-smoothed\n(Signal destroyed)", fontsize=10, ha='center')
     
     plt.tight_layout()
+    out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results")
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, "epsilon_sensitivity.png")
+    plt.savefig(out_path, dpi=180, bbox_inches="tight")
+    print(f"Saved figure: {out_path}")
     plt.show()
 
 if __name__ == "__main__":

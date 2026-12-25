@@ -1,45 +1,88 @@
 import numpy as np
+from scipy.sparse import eye
+from scipy.sparse.linalg import splu
+
 from .huber import huber_prox
-from .spatial_ops import elastic_net_grad
+from .spatial_ops import temporal_diff_matrix, soft_threshold
 
-def ehr_admm(E, delta, alpha=0.5, rho=1.0, max_iter=50):
-    """
-    Stable ADMM solver for EHR-ANSSD
-    """
-    S = np.copy(E)        
-    Z = np.zeros_like(E)  
-    Y = np.zeros_like(E)  
 
-    # TUNED PARAMETERS (Matches the new smooth gradient)
-    step = 0.005         # Smaller step to protect the SVD wave structure
-    relax = 0.5          
-    dual_step = 0.5      
+def ehr_admm(
+    E,
+    delta,
+    alpha=0.05,
+    beta=0.5,
+    rho1=1.0,
+    rho2=1.0,
+    max_iter=100,
+    tol=1e-4,
+    verbose=True,
+):
+    """
+    Exact convergent ADMM solver for the Elastic-Huber Regularized objective:
+
+        min_S  H_delta(E - S) + alpha * ||D_t S||_1 + beta * ||D_t S||_2^2
+
+    via variable splitting:
+        S + Z = E,   D_t S = P
+
+    Every subproblem has a closed-form solution:
+      - S-update: exact sparse banded solve (LU-factorized once)
+      - Z-update: exact Huber proximal operator
+      - P-update: exact L1 soft-thresholding
+    """
+    E = np.asarray(E, dtype=np.float64)
+    delta_arr = np.broadcast_to(np.asarray(delta, dtype=np.float64), E.shape)
+    n_samples = E.shape[0]
+
+    alpha = max(float(alpha), 0.0)
+    beta = max(float(beta), 0.0)
+
+    D = temporal_diff_matrix(n_samples)
+    Dt = D.T.tocsc()
+    I = eye(n_samples, format="csc")
+
+    # Pre-factorize the symmetric positive-definite system matrix once
+    A = (rho1 * I + (2.0 * beta + rho2) * (Dt @ D)).tocsc()
+    solve_A = splu(A).solve
+
+    S = E.copy()
+    Z = np.zeros_like(E)
+    P = D @ S
+    W1 = np.zeros_like(E)
+    W2 = np.zeros_like(P)
+
+    norm_E = np.linalg.norm(E) + 1e-12
+    norm_DE = np.linalg.norm(D @ E) + 1e-12
 
     for it in range(max_iter):
-        # (1) Z-update (Huber prox)
-        V = E - S + Y / rho
-        Z = huber_prox(V, delta, rho)
+        # 1. Exact S-update
+        rhs = rho1 * (E - Z - W1) + rho2 * (Dt @ (P - W2))
+        S = solve_A(rhs)
 
-        # (2) S-update 
-        target = E - Z + Y / rho
-        spatial_grad = elastic_net_grad(S, alpha)
+        # 2. Exact Z-update (Huber proximal operator)
+        Z = huber_prox(E - S - W1, delta_arr, rho1)
 
-        # Gradient step using the safe, smoothed spatial gradient
-        S_new = S + step * (target - S) - step * spatial_grad
+        # 3. Exact P-update (soft-thresholding for L1 on temporal differences)
+        DS = D @ S
+        if alpha > 0.0:
+            P = soft_threshold(DS + W2, alpha / rho2)
+        else:
+            P = DS + W2
 
-        S = (1 - relax) * S + relax * S_new
+        # 4. Scaled dual updates
+        r1 = S + Z - E
+        r2 = DS - P
+        W1 += r1
+        W2 += r2
 
-        # (3) Dual update 
-        Y = Y + dual_step * rho * (E - S - Z)
+        rel_r1 = np.linalg.norm(r1) / norm_E
+        rel_r2 = np.linalg.norm(r2) / norm_DE
+        err = max(rel_r1, rel_r2)
 
-        # Convergence check
-        res = E - S - Z
-        err = np.linalg.norm(res) / (np.linalg.norm(E) + 1e-10)
+        if verbose and (it % 10 == 0 or err < tol):
+            print(f"ADMM Iter {it:3d} | r_data: {rel_r1:.2e} | r_diff: {rel_r2:.2e}")
 
-        if it % 10 == 0:
-            print(f"ADMM Iter {it:2d} | Residual: {err:.6f}")
-
-        if err < 1e-4:
+        if err < tol:
             break
 
     return S

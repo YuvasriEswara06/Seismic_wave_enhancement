@@ -61,12 +61,24 @@ def estimate_epsilon(signal_1d, scale=1.0):
             "Pass one column of U at a time."
         )
 
-    median_val = np.median(signal_1d)
-    mad = np.median(np.abs(signal_1d - median_val))
+    # Robust MAD noise estimator using normalized second-order finite
+    # differences: d2[i] = (x[i+2] - 2*x[i+1] + x[i]) / sqrt(6).
+    # For white Gaussian noise N(0, sigma^2), Var(d2) = sigma^2, while smooth
+    # low-frequency signal components (e.g., 10-35 Hz seismic wavelets sampled
+    # at 500 Hz) are strongly suppressed so MAD measures only the noise floor.
+    # (Variant of Donoho & Johnstone, 1994.)
+    if signal_1d.size >= 3:
+        detail = np.diff(signal_1d, n=2) / np.sqrt(6.0)
+    elif signal_1d.size == 2:
+        detail = np.diff(signal_1d, n=1) / np.sqrt(2.0)
+    else:
+        detail = signal_1d - np.median(signal_1d)
 
-    # Convert MAD to equivalent Gaussian sigma (Donoho & Johnstone 1994)
-    # 0.6745 is the 75th percentile of the standard normal distribution
-    sigma_estimated = mad / 0.6745
+    median_detail = np.median(detail)
+    mad = np.median(np.abs(detail - median_detail))
+
+    # Convert MAD to equivalent Gaussian sigma (Phi^{-1}(0.75) ≈ 0.67448975)
+    sigma_estimated = mad / 0.67448975
 
     # Ensure epsilon is never exactly zero (avoids division errors downstream)
     epsilon = scale * max(sigma_estimated, 1e-10)

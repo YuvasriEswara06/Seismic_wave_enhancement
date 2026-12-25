@@ -1,7 +1,6 @@
 import os
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.ndimage import gaussian_filter
 
 def project_root():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,43 +18,30 @@ def save_npy(rel_path, arr):
     print(f"Saved: {path}")
 
 def plot_section(data, title, save_relpath=None, fs=500.0):
-    display = data.copy()
-    display = display - np.median(display)
-    display = gaussian_filter(display, sigma=(1.8, 0.8))
-
-    sigma_val = np.std(display) + 1e-12
-    display = np.tanh(display / (12.0 * sigma_val))
-
-    vlim = 0.9
-    n_samples, n_traces = display.shape
+    """Unsmoothed seismic section display with robust percentile clipping."""
+    vlim = float(np.percentile(np.abs(data), 99.0))
+    n_samples, n_traces = data.shape
     tmax = n_samples / fs
 
     plt.figure(figsize=(7, 6))
     plt.imshow(
-        display,
+        data,
         cmap="seismic",
         aspect="auto",
         vmin=-vlim,
         vmax=vlim,
         extent=[0, n_traces, tmax, 0],
-        interpolation="bilinear"
     )
 
-    plt.title(title, fontsize=18)
-    plt.xlabel("Trace", fontsize=13, fontweight="bold")
-    plt.ylabel("Time(s)", fontsize=13, fontweight="bold")
-    plt.xticks([0, 50, 100], fontsize=11, fontweight="bold")
-    plt.yticks(np.arange(0, 6.1, 1), fontsize=11, fontweight="bold")
-
-    ax = plt.gca()
-    for spine in ax.spines.values():
-        spine.set_linewidth(1.5)
-    ax.tick_params(direction="in", width=1.2, length=4, top=True, right=True)
+    plt.title(title, fontsize=15)
+    plt.xlabel("Trace", fontsize=12, fontweight="bold")
+    plt.ylabel("Time (s)", fontsize=12, fontweight="bold")
+    plt.colorbar(label="Amplitude")
 
     if save_relpath is not None:
         out = os.path.join(project_root(), save_relpath)
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        plt.savefig(out, dpi=300, bbox_inches="tight")
+        plt.savefig(out, dpi=180, bbox_inches="tight")
         print(f"Saved figure: {out}")
 
     plt.show()
