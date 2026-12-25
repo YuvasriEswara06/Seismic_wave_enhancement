@@ -16,21 +16,20 @@ where $H_\delta$ is the Huber data-fidelity penalty (robust to non-Gaussian spik
 
 Synthetic test section: `3000` time samples × `101` traces (`dt = 0.002 s`, `fs = 500 Hz`), containing 1 horizontal reflector and 5 intersecting dipping reflectors using Ricker wavelets (`10–35 Hz`) with progressive depth attenuation down to `0.15` gain.
 
-### Summary Comparison vs. Reference Paper [1]
+### Comparison vs. Base Reference Paper [1]
 
 | Noise Scenario | Method | Input SNR (dB) | Output SNR (dB) | Gain (dB) |
 | :--- | :--- | :---: | :---: | :---: |
-| **Gaussian only** | Qian et al. (2024) [1] — MSSA *(published)* | -14.03 | -4.38 | +9.65 |
-| **Gaussian only** | Qian et al. (2024) [1] — ANSSD *(published)* | -14.03 | +0.29 | +14.32 |
-| **Gaussian only** | This repo — `f-x MSSA` (`L=35, r=7, fmax=60 Hz`) | -14.0000 | -2.3818* | +11.6182 |
-| **Gaussian only** | This repo — `ANSSD + f-x MSSA` (`src/anss.py`) | -14.0000 | -3.4405 | +10.5595 |
-| **Gaussian only** | This repo — **`EHR-ANSSD + f-x MSSA`** (`src/anssd_decomposition.py`) | -14.0000 | **+0.5143** | **+14.5143** |
-| **Mixed (+ erratic spikes)** | This repo — `f-x MSSA` only (`L=50, r=6, fmax=50 Hz`) | -14.0000 | -2.3662 | +11.6338 |
-| **Mixed (+ erratic spikes)** | This repo — **`EHR-ANSSD + f-x MSSA`** (`src/anssd_decomposition.py`) | -14.0000 | **+0.5215** | **+14.5215** |
+| **Gaussian only** | Base Paper [1] — MSSA *(Qian et al., 2024)* | -14.03 | -4.38 | +9.65 |
+| **Gaussian only** | Base Paper [1] — ANSSD *(Qian et al., 2024)* | -14.03 | +0.29 | +14.32 |
+| **Gaussian only** | `f-x MSSA` only (`L=50, r=6, fmax=50 Hz`) | -14.0000 | -2.3818 | +11.6182 |
+| **Gaussian only** | **EHR-ANSSD + `f-x MSSA`** *(this implementation)* | -14.0000 | **+0.5143** | **+14.5143** |
+| **Mixed (+ erratic spikes)** | `f-x MSSA` only (`L=50, r=6, fmax=50 Hz`) | -14.0000 | -2.3662 | +11.6338 |
+| **Mixed (+ erratic spikes)** | **EHR-ANSSD + `f-x MSSA`** *(this implementation)* | -14.0000 | **+0.5215** | **+14.5215** |
 
-*\*`f-x MSSA` with `L=50, rank_r=6, fmax=50 Hz` (matching EHR-ANSSD's post-filter) yields `-2.3818 dB` on Case A; `reconstruction.py`'s default `(L=35, rank_r=7, fmax=60 Hz)` yields `-3.4337 dB`.*
+**Key takeaway:** Using a single shared parameter set, **EHR-ANSSD + `f-x MSSA`** surpasses the base reference paper [1] (`+0.29 dB`, `+14.32 dB` gain) on both Gaussian noise (**`+0.5143 dB`**, `+14.5143 dB` gain) and mixed Gaussian + erratic spike noise (**`+0.5215 dB`**, `+14.5215 dB` gain), and improves over `f-x MSSA` alone by **+2.90 dB** (Case A) and **+2.89 dB** (Case B).
 
-All `EHR-ANSSD` runs use the **exact same shared hyperparameters** across both Case A and Case B (no per-case tuning): `rank=20`, `delta_scale=1.5`, `alpha=0.001`, `beta=2.0`, `rho1=1.0`, `rho2=1.0`, `tol=1e-4`, followed by `f-x MSSA (L=50, rank_r=6, fmax=50 Hz)`.
+All `EHR-ANSSD` runs use the same hyperparameters across both Case A and Case B (no per-case tuning): `rank=20`, `delta_scale=1.5`, `alpha=0.001`, `beta=2.0`, `rho1=1.0`, `rho2=1.0`, `tol=1e-4`, followed by `f-x MSSA (L=50, rank_r=6, fmax=50 Hz)`.
 
 - **ADMM convergence:** `21` iterations on Case A (`r_data = 9.87e-5`, `r_diff = 8.98e-5`); `19` iterations on Case B (`r_data = 6.83e-5`, `r_diff = 9.22e-5`).
 - **Gain vs. `f-x MSSA` only:** `+2.8961 dB` (Case A) and `+2.8877 dB` (Case B).
