@@ -158,3 +158,10 @@ python src/epsilon_sensitivity.py
 ## License
 
 Released under the [MIT License](LICENSE).
+
+---
+
+## Project Origin & Evolution
+
+- **Phase 1 (Mar–Apr 2026 — Signal Processing Course):** Implemented the baseline ANSSD + `f-x MSSA` pipeline and initial EHR-ANSSD prototype (archived privately in `ANSSD_Project`).
+- **Phase 2 (Dec 2026 — Refactoring & Mathematical Audit):** Corrected the Huber proximal boundary condition, replaced the gradient-step approximation with an exact variable-splitting ADMM solver (`splu`), switched MAD estimation to normalized 2nd-order differences, removed display-side smoothing, added mixed-noise benchmarking, and wrote unit tests.
